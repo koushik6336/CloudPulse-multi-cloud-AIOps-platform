@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexaFlow — Workflow Automation</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --accent: #00ff88;
+    --accent2: #0066ff;
+    --text: #e8e8f0;
+    --muted: #5a5a7a;
+    --border: #1e1e2e;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 48px;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .logo span { color: var(--accent); }
+  nav ul { display: flex; gap: 36px; list-style: none; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; letter-spacing: 0.5px; transition: color 0.2s; }
+  nav a:hover { color: var(--accent); }
+  .nav-cta {
+    background: var(--accent);
+    color: #000 !important;
+    padding: 10px 24px;
+    border-radius: 6px;
+    font-weight: 700 !important;
+  }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 120px 24px 80px;
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.2);
+    color: var(--accent);
+    padding: 8px 18px;
+    border-radius: 100px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin-bottom: 36px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .hero-badge::before { content: '●'; font-size: 8px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  h1 {
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 800;
+    line-height: 1.0;
+    letter-spacing: -3px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.7s ease 0.1s both;
+  }
+  h1 em {
+    font-style: normal;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--accent);
+  }
+  .hero-sub {
+    font-size: 18px;
+    color: var(--muted);
+    max-width: 520px;
+    line-height: 1.7;
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+    margin-bottom: 48px;
+    animation: fadeUp 0.7s ease 0.2s both;
+  }
+  .hero-buttons {
+    display: flex;
+    gap: 16px;
+    animation: fadeUp 0.7s ease 0.3s both;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    padding: 16px 36px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    text-decoration: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 0 40px rgba(0,255,136,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 60px rgba(0,255,136,0.5); }
+  .btn-secondary {
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 16px 36px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 15px;
+    text-decoration: none;
+    transition: border-color 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--accent); }
+
+  /* Flow diagram animation */
+  .flow-viz {
+    position: relative;
+    margin: 80px auto 0;
+    width: 100%;
+    max-width: 700px;
+    animation: fadeUp 0.8s ease 0.4s both;
+  }
+  .flow-nodes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+  }
+  .node {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    position: relative;
+    transition: border-color 0.3s;
+  }
+  .node.active { border-color: var(--accent); box-shadow: 0 0 20px rgba(0,255,136,0.15); }
+  .node-icon { font-size: 20px; display: block; margin-bottom: 4px; }
+  .arrow {
+    width: 48px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--border), var(--accent));
+    position: relative;
+    flex-shrink: 0;
+  }
+  .arrow::after {
+    content: '';
+    position: absolute;
+    right: -1px; top: -4px;
+    width: 0; height: 0;
+    border-left: 8px solid var(--accent);
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+  }
+
+  @keyframes fadeUp { from { opacity:0; transform: translateY(24px); } to { opacity:1; transform: translateY(0); } }
+
+  /* Stats */
+  .stats {
+    position: relative; z-index: 1;
+    display: flex;
+    justify-content: center;
+    gap: 64px;
+    padding: 64px 24px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-item { text-align: center; }
+  .stat-num {
+    font-size: 48px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: -2px;
+    line-height: 1;
+    display: block;
+  }
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-top: 8px;
+    display: block;
+  }
+
+  /* Features */
+  .features {
+    position: relative; z-index: 1;
+    padding: 96px 48px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-size: clamp(36px, 5vw, 56px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1.1;
+    margin-bottom: 64px;
+  }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .feature-card:hover { border-color: rgba(0,255,136,0.3); transform: translateY(-4px); }
+  .feature-icon {
+    width: 48px; height: 48px;
+    background: rgba(0,255,136,0.1);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    margin-bottom: 20px;
+  }
+  .feature-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+  .feature-card p { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+  /* Metrics live */
+  .metrics-section {
+    position: relative; z-index: 1;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 64px 48px;
+  }
+  .metrics-inner { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+  .metric-bars { display: flex; flex-direction: column; gap: 20px; }
+  .metric-row { display: flex; flex-direction: column; gap: 8px; }
+  .metric-header { display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 13px; }
+  .metric-name { color: var(--muted); }
+  .metric-val { color: var(--accent); font-weight: 500; }
+  .bar-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent2), var(--accent)); animation: growBar 1.5s ease both; }
+  @keyframes growBar { from { width: 0 !important; } }
+
+  /* CTA */
+  .cta-section {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 120px 24px;
+  }
+  .cta-section h2 { font-size: clamp(40px, 6vw, 72px); font-weight: 800; letter-spacing: -2px; line-height: 1.1; margin-bottom: 24px; }
+  .cta-section p { font-family: 'DM Mono', monospace; font-size: 15px; color: var(--muted); margin-bottom: 48px; }
+
+  footer {
+    position: relative; z-index: 1;
+    border-top: 1px solid var(--border);
+    padding: 32px 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Monitoring badge */
+  .monitor-badge {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .monitor-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+
+  @media (max-width: 768px) {
+    nav { padding: 16px 20px; }
+    nav ul { display: none; }
+    .features-grid { grid-template-columns: 1fr; }
+    .metrics-inner { grid-template-columns: 1fr; }
+    .stats { gap: 32px; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Nexa<span>Flow</span></div>
+  <ul>
+    <li><a href="#">Features</a></li>
+    <li><a href="#">Docs</a></li>
+    <li><a href="#">Pricing</a></li>
+    <li><a href="#" class="nav-cta">Get Started</a></li>
+  </ul>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge">WORKFLOW AUTOMATION PLATFORM</div>
+  <h1>Automate <em>Every</em><br>Workflow</h1>
+  <p class="hero-sub">Connect any tool, trigger any action, eliminate every repetitive task. Build powerful automations in minutes — no code required.</p>
+  <div class="hero-buttons">
+    <a href="#" class="btn-primary">Start Free →</a>
+    <a href="#" class="btn-secondary">View Demo</a>
+  </div>
+  <div class="flow-viz">
+    <div class="flow-nodes">
+      <div class="node active">
+        <span class="node-icon">📥</span>
+        Trigger
+      </div>
+      <div class="arrow"></div>
+      <div class="node">
+        <span class="node-icon">⚙️</span>
+        Process
+      </div>
+      <div class="arrow"></div>
+      <div class="node">
+        <span class="node-icon">🔀</span>
+        Route
+      </div>
+      <div class="arrow"></div>
+      <div class="node">
+        <span class="node-icon">✅</span>
+        Complete
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="stat-item">
+    <span class="stat-num">12M+</span>
+    <span class="stat-label">WORKFLOWS RUN</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">99.9%</span>
+    <span class="stat-label">UPTIME SLA</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">500+</span>
+    <span class="stat-label">INTEGRATIONS</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">&lt;50ms</span>
+    <span class="stat-label">AVG LATENCY</span>
+  </div>
+</section>
+
+<section class="features">
+  <div class="section-label">// CAPABILITIES</div>
+  <h2 class="section-title">Everything you need<br>to automate at scale</h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">⚡</div>
+      <h3>Instant Triggers</h3>
+      <p>Webhooks, schedules, database events, API calls — trigger workflows from any source in real-time.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🧩</div>
+      <h3>Visual Builder</h3>
+      <p>Drag-and-drop interface to connect steps, add conditions, loops, and branches without writing code.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔗</div>
+      <h3>500+ Connectors</h3>
+      <p>Native integrations with Slack, GitHub, Salesforce, PostgreSQL, and hundreds more.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📊</div>
+      <h3>Real-time Analytics</h3>
+      <p>Monitor every workflow run, track performance metrics, and debug failures instantly.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🛡️</div>
+      <h3>Enterprise Security</h3>
+      <p>SOC 2 compliant, end-to-end encryption, audit logs, and role-based access control.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🤖</div>
+      <h3>AI Steps</h3>
+      <p>Add AI-powered decisions, text generation, classification, and enrichment to any workflow.</p>
+    </div>
+  </div>
+</section>
+
+<section class="metrics-section">
+  <div class="metrics-inner">
+    <div>
+      <div class="section-label">// LIVE METRICS</div>
+      <h2 class="section-title" style="font-size:36px">Platform<br>running at peak</h2>
+      <p style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted);line-height:1.7">All systems nominal. Monitoring active across all regions.</p>
+    </div>
+    <div class="metric-bars">
+      <div class="metric-row">
+        <div class="metric-header"><span class="metric-name">Active Workflows</span><span class="metric-val" id="m1">847</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:84%"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-header"><span class="metric-name">Signups / min</span><span class="metric-val" id="m2">23</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:56%"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-header"><span class="metric-name">Page Views / min</span><span class="metric-val" id="m3">1,204</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:92%"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-header"><span class="metric-name">Success Rate</span><span class="metric-val">99.7%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:99.7%"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section">
+  <h2>Start automating<br><em>today</em></h2>
+  <p>Free forever on the starter plan. No credit card required.</p>
+  <a href="#" class="btn-primary">Get Started Free →</a>
+</section>
+
+<footer>
+  <span>© 2026 NexaFlow. All rights reserved.</span>
+  <span>CloudPulse monitored ✅</span>
+</footer>
+
+<div class="monitor-badge">
+  <div class="monitor-dot"></div>
+  CloudPulse Active
+</div>
+
+<script>
+  // Simulate live metrics changing
+  function randomBetween(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+  setInterval(() => {
+    document.getElementById('m1').textContent = randomBetween(700, 950);
+    document.getElementById('m2').textContent = randomBetween(5, 150);
+    document.getElementById('m3').textContent = randomBetween(800, 1800).toLocaleString();
+  }, 3000);
+
+  // Animate nodes
+  const nodes = document.querySelectorAll('.node');
+  let activeIdx = 0;
+  setInterval(() => {
+    nodes.forEach(n => n.classList.remove('active'));
+    activeIdx = (activeIdx + 1) % nodes.length;
+    nodes[activeIdx].classList.add('active');
+  }, 1200);
+</script>
+</body>
+</html>
