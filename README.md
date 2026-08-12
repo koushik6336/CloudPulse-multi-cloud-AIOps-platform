@@ -26,9 +26,13 @@ AWS Lambda, API Gateway, DynamoDB (with Streams), S3, SQS, SNS, EventBridge, Clo
 ## How the repo is organized
 
 cloudpulse/
+
 ├── lambdas/ # all the Lambda functions
+
 ├── dashboard/ # the web dashboard
+
 ├── mobile-pwa/ # the mobile app
+
 └── screenshots/ # screenshots of it running
 
 
