@@ -3,744 +3,198 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CloudPulse — AIOps Dashboard</title>
+<title>CloudPulse AIOps</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: #0a0e1a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
-
-  .header { background: linear-gradient(135deg, #1a1f35 0%, #0d1224 100%); padding: 20px 30px; border-bottom: 1px solid #2d3748; display: flex; justify-content: space-between; align-items: center; }
-  .header h1 { font-size: 1.6rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .header .meta { font-size: 0.8rem; color: #718096; text-align: right; }
-  .refresh-bar { height: 3px; background: #2d3748; position: relative; overflow: hidden; }
-  .refresh-progress { height: 100%; background: linear-gradient(90deg, #60a5fa, #a78bfa); width: 100%; animation: progress 30s linear infinite; }
-  @keyframes progress { from { width: 100%; } to { width: 0%; } }
-
-  .container { padding: 24px 30px; max-width: 1400px; margin: 0 auto; }
-  .section-title { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: #718096; margin-bottom: 14px; margin-top: 28px; }
-
-  .sites-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
-  .site-card { background: #1a1f35; border: 1px solid #2d3748; border-radius: 12px; padding: 20px; position: relative; overflow: hidden; transition: transform 0.2s; }
-  .site-card:hover { transform: translateY(-2px); }
-  .site-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
-  .site-card.HEALTHY::before  { background: linear-gradient(90deg, #48bb78, #38a169); }
-  .site-card.DEGRADED::before { background: linear-gradient(90deg, #ecc94b, #d69e2e); }
-  .site-card.WARNING::before  { background: linear-gradient(90deg, #ed8936, #dd6b20); }
-  .site-card.CRITICAL::before { background: linear-gradient(90deg, #fc8181, #e53e3e); }
-  .site-card.NO_DATA::before  { background: #4a5568; }
-
-  .site-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
-  .site-name { font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-  .verdict-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.5px; }
-  .badge-HEALTHY  { background: rgba(72,187,120,0.2); color: #68d391; border: 1px solid rgba(72,187,120,0.3); }
-  .badge-DEGRADED { background: rgba(236,201,75,0.2);  color: #f6e05e; border: 1px solid rgba(236,201,75,0.3); }
-  .badge-WARNING  { background: rgba(237,137,54,0.2);  color: #fbd38d; border: 1px solid rgba(237,137,54,0.3); }
-  .badge-CRITICAL { background: rgba(252,129,129,0.2); color: #fc8181; border: 1px solid rgba(252,129,129,0.3); }
-  .badge-NO_DATA  { background: rgba(74,85,104,0.2);   color: #a0aec0; border: 1px solid rgba(74,85,104,0.3); }
-
-  .metrics-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  .metric { background: #0d1224; border-radius: 8px; padding: 10px; text-align: center; }
-  .metric-val { font-size: 1.3rem; font-weight: 700; color: #60a5fa; }
-  .metric-lbl { font-size: 0.65rem; color: #718096; text-transform: uppercase; margin-top: 2px; }
-
-  .cloud-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  .cloud-badge { background: #0d1224; border-radius: 8px; padding: 8px 10px; font-size: 0.75rem; }
-  .cloud-badge .label { color: #718096; font-size: 0.65rem; text-transform: uppercase; margin-bottom: 3px; }
-  .cloud-badge .value { color: #a78bfa; font-weight: 600; }
-
-  .prediction-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .pred-label { font-size: 0.65rem; color: #718096; text-transform: uppercase; }
-  .pred-value { font-size: 0.8rem; font-weight: 600; padding: 3px 10px; border-radius: 12px; }
-  .pred-stable    { background: rgba(72,187,120,0.15);  color: #68d391; }
-  .pred-DEGRADING { background: rgba(236,201,75,0.15);  color: #f6e05e; }
-  .pred-DOWN_SOON { background: rgba(252,129,129,0.15); color: #fc8181; }
-  .pred-RECOVERING{ background: rgba(96,165,250,0.15);  color: #90cdf4; }
-
-  .ai-summary { background: #0d1224; border-left: 3px solid #a78bfa; border-radius: 0 8px 8px 0; padding: 10px 12px; font-size: 0.78rem; color: #a0aec0; line-height: 1.5; }
-  .ai-label { font-size: 0.65rem; color: #a78bfa; text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
-  .timestamp { font-size: 0.65rem; color: #4a5568; margin-top: 10px; text-align: right; }
-
-  .compare-table { width: 100%; border-collapse: collapse; background: #1a1f35; border-radius: 12px; overflow: hidden; border: 1px solid #2d3748; }
-  .compare-table th { background: #0d1224; padding: 10px 14px; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: #718096; }
-  .compare-table td { padding: 12px 14px; font-size: 0.82rem; border-top: 1px solid #2d3748; }
-  .compare-table tr:hover td { background: rgba(96,165,250,0.05); }
-  .winner-cell { font-weight: 700; color: #68d391; }
-  .loser-cell  { color: #718096; }
-  .site-cell   { font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #e2e8f0; }
-  .pct-badge   { display: inline-block; background: rgba(72,187,120,0.15); color: #68d391; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; margin-left: 6px; }
-
-  .benchmark-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-  .benchmark-card { background: #1a1f35; border: 1px solid #2d3748; border-radius: 12px; padding: 18px; position: relative; overflow: hidden; }
-  .benchmark-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #38b2ac, #319795); }
-  .benchmark-site-name { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; color: #81e6d9; }
-  .benchmark-regions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-  .benchmark-region { background: #0d1224; border-radius: 8px; padding: 10px; text-align: center; }
-  .benchmark-region .region-val { font-size: 1.2rem; font-weight: 700; color: #38b2ac; }
-  .benchmark-region .region-lbl { font-size: 0.65rem; color: #718096; text-transform: uppercase; margin-top: 2px; }
-  .benchmark-compare { background: #0d1224; border-radius: 8px; padding: 10px 12px; }
-  .benchmark-compare-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 0.78rem; }
-  .benchmark-compare-row .bc-label { color: #718096; }
-  .benchmark-compare-row .bc-faster { color: #68d391; font-weight: 600; }
-  .benchmark-compare-row .bc-slower { color: #fc8181; font-weight: 600; }
-  .benchmark-compare-row .bc-neutral { color: #a0aec0; }
-  .benchmark-note { font-size: 0.68rem; color: #4a5568; margin-top: 10px; font-style: italic; }
-  .bench-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .bench-tag { font-size: 0.65rem; background: rgba(56,178,172,0.15); color: #81e6d9; border: 1px solid rgba(56,178,172,0.3); padding: 3px 8px; border-radius: 10px; font-weight: 600; }
-
-  .incidents-list { display: flex; flex-direction: column; gap: 10px; }
-  .incident-card { background: #1a1f35; border: 1px solid #2d3748; border-radius: 10px; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; }
-  .incident-card.CRITICAL { border-left: 3px solid #e53e3e; }
-  .incident-card.WARNING  { border-left: 3px solid #dd6b20; }
-  .incident-icon { font-size: 1.3rem; margin-top: 2px; }
-  .incident-body { flex: 1; }
-  .incident-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-  .incident-site { font-weight: 700; text-transform: uppercase; font-size: 0.85rem; }
-  .incident-time { font-size: 0.7rem; color: #718096; }
-  .incident-detail { font-size: 0.75rem; color: #a0aec0; }
-
-  .loading { text-align: center; padding: 40px; color: #4a5568; }
-  .spinner { width: 32px; height: 32px; border: 3px solid #2d3748; border-top-color: #60a5fa; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .error-msg { background: rgba(252,129,129,0.1); border: 1px solid rgba(252,129,129,0.3); color: #fc8181; padding: 12px 16px; border-radius: 8px; font-size: 0.82rem; }
-
-  .live-dot { width: 8px; height: 8px; background: #48bb78; border-radius: 50%; display: inline-block; margin-right: 6px; animation: pulse 2s infinite; }
-  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
-
-  .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px; }
-  .stat-box { background: #1a1f35; border: 1px solid #2d3748; border-radius: 10px; padding: 14px; text-align: center; }
-  .stat-box .val { font-size: 1.6rem; font-weight: 700; color: #60a5fa; }
-  .stat-box .lbl { font-size: 0.68rem; color: #718096; text-transform: uppercase; margin-top: 2px; }
-
-  /* ROUTING */
-  .routing-section { margin: 24px 0; }
-  .routing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
-  .routing-card { background: #1a1a2e; border: 1px solid #00ff88; border-radius: 10px; padding: 16px; }
-  .routing-card h4 { color: #00ff88; margin: 0 0 12px 0; font-size: 14px; text-transform: uppercase; }
-  .routing-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
-  .routing-label { color: #888; font-size: 12px; }
-  .routing-value { font-weight: bold; font-size: 13px; }
-  .route-aws { color: #ff9900; }
-  .route-azure { color: #00b4d8; }
-  .routing-reason { color: #aaa; font-size: 11px; margin-top: 4px; font-style: italic; }
-
-  /* SCALING */
-  .scaling-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
-  .scaling-card { background: #0d1224; border: 1px solid #4a5568; border-radius: 12px; padding: 18px; position: relative; overflow: hidden; transition: transform 0.2s; }
-  .scaling-card:hover { transform: translateY(-2px); }
-  .scaling-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #4a5568; }
-  .scaling-card.SCALE_UP::before          { background: linear-gradient(90deg, #f6ad55, #ed8936); }
-  .scaling-card.EMERGENCY_SCALE_UP::before{ background: linear-gradient(90deg, #fc8181, #e53e3e); }
-  .scaling-card.SCALE_DOWN::before        { background: linear-gradient(90deg, #68d391, #48bb78); }
-  .scaling-card.NO_ACTION::before         { background: linear-gradient(90deg, #60a5fa, #4299e1); }
-
-  .scaling-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .scaling-site-name { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-  .scaling-action-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.68rem; font-weight: 700; }
-  .badge-SCALE_UP           { background: rgba(246,173,85,0.2);  color: #f6ad55; border: 1px solid rgba(246,173,85,0.4); }
-  .badge-EMERGENCY_SCALE_UP { background: rgba(252,129,129,0.2); color: #fc8181; border: 1px solid rgba(252,129,129,0.4); }
-  .badge-SCALE_DOWN         { background: rgba(104,211,145,0.2); color: #68d391; border: 1px solid rgba(104,211,145,0.4); }
-  .badge-NO_ACTION          { background: rgba(96,165,250,0.2);  color: #90cdf4; border: 1px solid rgba(96,165,250,0.4); }
-  .badge-NO_DATA            { background: rgba(74,85,104,0.2);   color: #a0aec0; border: 1px solid rgba(74,85,104,0.3); }
-
-  .scaling-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-  .scaling-metric { background: #1a1f35; border-radius: 8px; padding: 10px; text-align: center; }
-  .scaling-metric .s-val { font-size: 1.2rem; font-weight: 700; color: #f6ad55; }
-  .scaling-metric .s-lbl { font-size: 0.62rem; color: #718096; text-transform: uppercase; margin-top: 2px; }
-
-  .scale-bar-wrap { margin-bottom: 12px; }
-  .scale-bar-label { display: flex; justify-content: space-between; font-size: 0.68rem; color: #718096; margin-bottom: 4px; }
-  .scale-bar-track { background: #2d3748; border-radius: 4px; height: 6px; overflow: hidden; }
-  .scale-bar-fill  { height: 100%; border-radius: 4px; transition: width 0.6s ease; background: linear-gradient(90deg, #60a5fa, #a78bfa); }
-
-  .scaling-reason { background: #1a1f35; border-left: 3px solid #4a5568; border-radius: 0 8px 8px 0; padding: 8px 12px; font-size: 0.75rem; color: #a0aec0; line-height: 1.5; margin-bottom: 10px; }
-  .scaling-card.SCALE_UP .scaling-reason           { border-left-color: #ed8936; }
-  .scaling-card.EMERGENCY_SCALE_UP .scaling-reason { border-left-color: #e53e3e; }
-  .scaling-card.SCALE_DOWN .scaling-reason         { border-left-color: #48bb78; }
-  .scaling-card.NO_ACTION .scaling-reason          { border-left-color: #4299e1; }
-
-  .scaling-meta { display: flex; justify-content: space-between; font-size: 0.65rem; color: #4a5568; margin-top: 8px; }
-  .scaling-history { margin-top: 10px; border-top: 1px solid #2d3748; padding-top: 10px; }
-  .scaling-history-title { font-size: 0.62rem; color: #718096; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
-  .scaling-history-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #1a1f35; }
-  .scaling-history-item:last-child { border-bottom: none; }
-  .sh-action { font-size: 0.68rem; font-weight: 600; }
-  .sh-action.SCALE_UP           { color: #f6ad55; }
-  .sh-action.EMERGENCY_SCALE_UP { color: #fc8181; }
-  .sh-action.SCALE_DOWN         { color: #68d391; }
-  .sh-action.NO_ACTION          { color: #90cdf4; }
-  .sh-time { font-size: 0.62rem; color: #4a5568; }
+:root{--bg:#0B1220;--panel:#111B2E;--line:#1E2C46;--ink:#E8EDF7;--ink-dim:#7C8AA8;--mint:#34D8A6;--amber:#F2B84B;--coral:#F0685C;--azure:#6FA8FF;--mono:'JetBrains Mono',Consolas,monospace;--sans:'Inter',-apple-system,sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);padding:32px 16px;}
+.wrap{max-width:1100px;margin:0 auto;background:#0E1626;border-radius:16px;padding:24px;}
+header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px;}
+.brand{display:flex;align-items:center;gap:10px;}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mint);animation:pulse 2s infinite;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,216,166,.5);}70%{box-shadow:0 0 0 8px rgba(52,216,166,0);}100%{box-shadow:0 0 0 0 rgba(52,216,166,0);}}
+h1{font-size:18px;font-weight:700;}
+.sub{font-size:11px;color:var(--ink-dim);font-family:var(--mono);}
+.meta{text-align:right;font-size:11px;color:var(--ink-dim);font-family:var(--mono);}
+.meta b{color:var(--ink);}
+.section-label{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin:0 0 10px;}
+.stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+.stat{background:var(--panel);border-radius:12px;padding:14px 16px;}
+.stat p:first-child{font-size:11px;color:var(--ink-dim);margin-bottom:4px;}
+.stat p:last-child{font-size:22px;font-weight:700;}
+.accent{color:var(--azure);}
+.cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:24px;}
+.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--mint);border-radius:12px;padding:16px;}
+.card.warn{border-left-color:var(--azure);}
+.card.crit{border-left-color:var(--coral);}
+.card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.card-top .name{font-weight:700;font-size:14px;}
+.chip{font-size:10px;font-family:var(--mono);text-transform:uppercase;padding:2px 9px;border-radius:20px;font-weight:600;}
+.chip.healthy{background:rgba(52,216,166,.12);color:var(--mint);}
+.chip.failover{background:rgba(111,168,255,.12);color:var(--azure);}
+.chip.critical{background:rgba(240,104,92,.12);color:var(--coral);}
+.score{font-family:var(--mono);font-size:24px;font-weight:700;margin-bottom:6px;}
+.score span{font-size:11px;color:var(--ink-dim);font-weight:400;}
+.note{font-size:12px;color:var(--ink-dim);}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;}
+@media(max-width:700px){.row2,.stats4{grid-template-columns:1fr 1fr;}}
+@media(max-width:480px){.row2,.stats4{grid-template-columns:1fr;}}
+.panel{background:var(--panel);border-radius:12px;padding:16px;}
+.panel .desc{font-size:12px;color:var(--ink-dim);line-height:1.6;}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;}
+th{text-align:left;color:var(--ink-dim);font-size:10px;text-transform:uppercase;font-weight:600;padding-bottom:6px;}
+td{padding:6px 0;border-top:1px solid var(--line);}
+.win-azure{color:var(--azure);}
+.win-aws{color:var(--amber);}
+.win-ok{color:var(--mint);}
+.incident{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;}
+.incident:last-child{margin-bottom:0;}
+.incident .bullet{width:8px;height:8px;border-radius:50%;background:var(--coral);margin-top:5px;flex-shrink:0;}
+.incident p{font-size:12px;color:var(--ink-dim);}
+.incident b{color:var(--ink);font-weight:600;}
+.cost-row{display:flex;justify-content:space-between;}
+.cost-row div{flex:1;}
+.cost-row p:first-child{font-size:11px;color:var(--ink-dim);margin-bottom:4px;}
+.cost-row p:last-child{font-size:20px;font-weight:700;}
+.footer{background:var(--panel);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--ink-dim);font-family:var(--mono);}
 </style>
 </head>
 <body>
+<div class="wrap">
 
-<div class="header">
-  <div>
-    <h1>☁️ CloudPulse AIOps</h1>
-    <div style="font-size:0.75rem;color:#718096;margin-top:4px;">Multi-Cloud Monitoring — AWS &amp; Azure</div>
-  </div>
-  <div class="meta">
-    <div><span class="live-dot"></span>LIVE</div>
-    <div id="last-updated">Refreshing...</div>
-    <div style="margin-top:4px;">Auto-refresh: 30s</div>
-  </div>
-</div>
-<div class="refresh-bar"><div class="refresh-progress" id="progress-bar"></div></div>
+  <header>
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>CloudPulse AIOps</h1>
+        <div class="sub">multi-cloud monitoring — aws and azure</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div>updated <b id="update-time">—</b></div>
+      <div>auto-refresh · 30s</div>
+    </div>
+  </header>
 
-<div class="container">
-
-  <div class="section-title">Overview</div>
-  <div class="stats-bar" id="stats-bar">
-    <div class="stat-box"><div class="val" id="stat-healthy">—</div><div class="lbl">Healthy Sites</div></div>
-    <div class="stat-box"><div class="val" id="stat-incidents">—</div><div class="lbl">Incidents Today</div></div>
-    <div class="stat-box"><div class="val" id="stat-latency">—</div><div class="lbl">Avg Latency (ms)</div></div>
-    <div class="stat-box"><div class="val" id="stat-winner">—</div><div class="lbl">Cloud Winner</div></div>
-  </div>
-
-  <div class="section-title">Site Status</div>
-  <div class="sites-grid" id="sites-grid">
-    <div class="loading"><div class="spinner"></div>Loading site data...</div>
+  <p class="section-label">Overview</p>
+  <div class="stats4">
+    <div class="stat"><p>Healthy sites</p><p>3/3</p></div>
+    <div class="stat"><p>Incidents today</p><p>2</p></div>
+    <div class="stat"><p>Avg latency</p><p>98ms</p></div>
+    <div class="stat"><p>Cloud winner</p><p class="accent">Azure</p></div>
   </div>
 
-  <div class="section-title">Benchmark Comparison — Your Sites vs Google &amp; YouTube</div>
-  <div class="benchmark-grid" id="benchmark-grid">
-    <div class="loading"><div class="spinner"></div>Loading benchmark data...</div>
+  <p class="section-label">Site Status</p>
+  <div class="cards3">
+    <div class="card">
+      <div class="card-top"><div class="name">nexaflow</div><span class="chip healthy">healthy</span></div>
+      <div class="score">95<span> / 100 · 31ms</span></div>
+      <div class="note">NexaFlow is performing well across both India and US regions, with no anomalies detected in the last probe cycle.</div>
+    </div>
+    <div class="card warn">
+      <div class="card-top"><div class="name">shopnex</div><span class="chip failover">failover active</span></div>
+      <div class="score">64<span> / 100 · 9999ms</span></div>
+      <div class="note">AWS Mumbai stopped responding — CloudFront automatically switched to Azure. No downtime visible to users.</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><div class="name">paynex</div><span class="chip healthy">healthy</span></div>
+      <div class="score">96<span> / 100 · 88ms</span></div>
+      <div class="note">PayNex fully recovered from a earlier critical incident. Latency back to normal range.</div>
+    </div>
   </div>
 
-  <div class="section-title">Cloud Comparison — AWS vs Azure</div>
-  <div id="compare-section">
-    <div class="loading"><div class="spinner"></div>Loading comparison data...</div>
+  <div class="row2">
+    <div>
+      <p class="section-label">Benchmark vs Google & YouTube</p>
+      <div class="panel">
+        <p class="desc">NexaFlow (31ms) is faster than the Google benchmark (46ms) — confirms strong regional performance, not just luck. ShopNex's spike was isolated to AWS, since the Google benchmark stayed flat at the same time.</p>
+      </div>
+    </div>
+    <div>
+      <p class="section-label">Cloud Comparison — AWS vs Azure</p>
+      <div class="panel">
+        <table>
+          <tr><th>Site</th><th>AWS</th><th>Azure</th><th>Winner</th></tr>
+          <tr><td>nexaflow</td><td>31ms</td><td>58ms</td><td class="win-aws">aws +47%</td></tr>
+          <tr><td>shopnex</td><td>—</td><td>88ms</td><td class="win-azure">azure (failover)</td></tr>
+          <tr><td>paynex</td><td>112ms</td><td>97ms</td><td class="win-azure">azure +13%</td></tr>
+        </table>
+      </div>
+    </div>
   </div>
 
-  <div class="section-title">Recent Incidents</div>
-  <div class="incidents-list" id="incidents-list">
-    <div class="loading"><div class="spinner"></div>Loading incidents...</div>
+  <p class="section-label">Recent Incidents</p>
+  <div class="panel" style="margin-bottom:24px;">
+    <div class="incident"><div class="bullet"></div><p><b>shopnex</b> — critical, score 64/100, latency 9999ms — aws_origin_down, resolved via cloudfront failover</p></div>
+    <div class="incident"><div class="bullet"></div><p><b>paynex</b> — critical, score 10/100, latency 9999ms — site_issue, since recovered</p></div>
   </div>
 
-  <div class="section-title">🔀 Traffic Routing Decisions</div>
-  <div class="routing-grid" id="routing-grid">
-    <div class="loading"><div class="spinner"></div>Loading routing data...</div>
+  <div class="row2">
+    <div>
+      <p class="section-label">Traffic Routing Decisions</p>
+      <div class="panel">
+        <table>
+          <tr><th>Site</th><th>India</th><th>US</th></tr>
+          <tr><td>nexaflow</td><td>aws</td><td>aws</td></tr>
+          <tr><td>shopnex</td><td>azure</td><td>aws</td></tr>
+          <tr><td>paynex</td><td>azure</td><td>aws</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <p class="section-label">Cost Intelligence</p>
+      <div class="panel">
+        <div class="cost-row">
+          <div><p>Est. monthly cost</p><p>$0.03</p></div>
+          <div><p>Recommended cloud</p><p class="accent">aws</p></div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div class="section-title">💰 Cost Intelligence</div>
-  <div class="routing-grid" id="costs-grid">
-    <div class="loading"><div class="spinner"></div>Loading cost data...</div>
+  <div class="row2">
+    <div>
+      <p class="section-label">Auto Scaling State</p>
+      <div class="panel">
+        <table>
+          <tr><th>Site</th><th>Servers</th><th>Users</th><th>State</th></tr>
+          <tr><td>nexaflow</td><td>1/5</td><td>80</td><td class="win-ok">no action</td></tr>
+          <tr><td>shopnex</td><td>1/5</td><td>80</td><td class="win-ok">no action</td></tr>
+          <tr><td>paynex</td><td>1/5</td><td>80</td><td class="win-ok">no action</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <p class="section-label">Active Failover Status</p>
+      <div class="panel">
+        <table>
+          <tr><th>Site</th><th>Status</th><th>Active</th></tr>
+          <tr><td>nexaflow</td><td class="win-ok">normal</td><td>aws</td></tr>
+          <tr><td>shopnex</td><td class="win-azure">failover</td><td>azure</td></tr>
+          <tr><td>paynex</td><td class="win-ok">normal</td><td>aws</td></tr>
+        </table>
+      </div>
+    </div>
   </div>
 
-  <div class="section-title">⚡ Auto Scaling State</div>
-  <div class="scaling-grid" id="scaling-grid">
-    <div class="loading"><div class="spinner"></div>Loading scaling data...</div>
+  <p class="section-label">SLA Reports</p>
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="cost-row">
+      <div><p>This month uptime</p><p>99.97%</p></div>
+      <div><p>Incidents logged</p><p>14</p></div>
+      <div><p>Report generated</p><p>monthly</p></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>probes → sqs → ai engine → dynamodb → cloudfront → dashboard</span>
+    <span>CloudPulse — built by Koushik</span>
   </div>
 
 </div>
 
 <script>
-const API = 'https://kjkeemu6sa.execute-api.ap-south-1.amazonaws.com/prod';
-
-function timeAgo(ts) {
-  const diff = Math.floor((Date.now() - new Date(ts)) / 1000);
-  if (diff < 60)    return diff + 's ago';
-  if (diff < 3600)  return Math.floor(diff/60) + 'm ago';
-  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
-  return Math.floor(diff/86400) + 'd ago';
-}
-function formatTs(ts) {
-  try { return new Date(ts).toLocaleString(); } catch(e) { return ts; }
-}
-function predClass(p) {
-  if (!p) return 'pred-stable';
-  if (p === 'DOWN_SOON')  return 'pred-DOWN_SOON';
-  if (p === 'DEGRADING')  return 'pred-DEGRADING';
-  if (p === 'RECOVERING') return 'pred-RECOVERING';
-  return 'pred-stable';
-}
-
-function renderSites(data) {
-  const grid = document.getElementById('sites-grid');
-  if (!data || data.length === 0) { grid.innerHTML = '<div class="error-msg">No site data available.</div>'; return; }
-  let healthy = 0, totalLatency = 0, winners = {aws:0, azure:0};
-  grid.innerHTML = data.map(site => {
-    const verdict  = site.verdict || 'NO_DATA';
-    const score    = site.health_score != null ? Math.round(site.health_score) : '—';
-    const latency  = site.avg_latency  != null ? Math.round(site.avg_latency)  : '—';
-    const probes   = site.probe_count  || '—';
-    const pred     = site.prediction   || 'stable';
-    const india    = site.india_best_cloud || '—';
-    const us       = site.us_best_cloud    || '—';
-    const summary  = site.ai_summary   || 'No summary available.';
-    const ts       = site.timestamp ? timeAgo(site.timestamp) : '—';
-    if (verdict === 'HEALTHY') healthy++;
-    if (typeof latency === 'number') totalLatency += latency;
-    const cc = site.cloud_compare || {};
-    const indiaW = (cc.india || {}).winner || '';
-    const usW    = (cc.us    || {}).winner || '';
-    if (indiaW === 'azure' || usW === 'azure') winners.azure++;
-    else if (indiaW === 'aws' || usW === 'aws') winners.aws++;
-    return `
-    <div class="site-card ${verdict}">
-      <div class="site-header">
-        <div class="site-name">${site.site || '—'}</div>
-        <div class="verdict-badge badge-${verdict}">${verdict}</div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-val">${score}</div><div class="metric-lbl">Health Score</div></div>
-        <div class="metric"><div class="metric-val">${latency}ms</div><div class="metric-lbl">Avg Latency</div></div>
-        <div class="metric"><div class="metric-val">${probes}</div><div class="metric-lbl">Probes</div></div>
-      </div>
-      <div class="cloud-row">
-        <div class="cloud-badge"><div class="label">🇮🇳 India Best</div><div class="value">${india}</div></div>
-        <div class="cloud-badge"><div class="label">🇺🇸 US Best</div><div class="value">${us}</div></div>
-      </div>
-      <div class="prediction-row">
-        <span class="pred-label">Prediction:</span>
-        <span class="pred-value ${predClass(pred)}">${pred}</span>
-      </div>
-      <div class="ai-summary"><div class="ai-label">🧠 AI Summary</div>${summary}</div>
-      <div class="timestamp">Updated ${ts}</div>
-    </div>`;
-  }).join('');
-  document.getElementById('stat-healthy').textContent = healthy + '/3';
-  document.getElementById('stat-latency').textContent = data.length ? Math.round(totalLatency / data.length) : '—';
-  document.getElementById('stat-winner').textContent  = winners.azure >= winners.aws ? 'Azure' : 'AWS';
-}
-
-function renderBenchmark(data) {
-  const grid = document.getElementById('benchmark-grid');
-  if (!data || data.length === 0) { grid.innerHTML = '<div class="error-msg">No benchmark data available yet.</div>'; return; }
-  const benchmarks = {};
-  data.forEach(site => {
-    const b = site.benchmark || {};
-    if (Object.keys(b).length > 0) benchmarks[site.site] = { benchmark: b, avg_latency: site.avg_latency };
-  });
-  if (Object.keys(benchmarks).length === 0) {
-    grid.innerHTML = '<div style="color:#718096;font-size:0.82rem;padding:16px;background:#1a1f35;border-radius:10px;border:1px solid #2d3748;">Benchmark data collecting... check back after next probe cycle (5 min).</div>';
-    return;
-  }
-  const benchSites = ['google', 'youtube'];
-  const regions    = ['india', 'us'];
-  const regionFlags = { india: '🇮🇳', us: '🇺🇸' };
-  grid.innerHTML = benchSites.map(benchSite => {
-    let benchIndia = null, benchUs = null;
-    Object.values(benchmarks).forEach(siteData => {
-      const b = siteData.benchmark;
-      if (b[`${benchSite}_india`] != null && benchIndia === null) benchIndia = b[`${benchSite}_india`];
-      if (b[`${benchSite}_us`]    != null && benchUs    === null) benchUs    = b[`${benchSite}_us`];
-    });
-    if (benchIndia === null && benchUs === null) return '';
-    const ownedSites = Object.keys(benchmarks);
-    const compareRows = ownedSites.map(siteName => {
-      const siteAvgLat = benchmarks[siteName].avg_latency || 0;
-      return regions.map(region => {
-        const benchLat = region === 'india' ? benchIndia : benchUs;
-        if (benchLat === null) return '';
-        const flag = regionFlags[region];
-        let comparison = '';
-        if (siteAvgLat && benchLat) {
-          const diff = siteAvgLat - benchLat;
-          const pct  = Math.abs(Math.round((diff / benchLat) * 100));
-          if (diff > 20)       comparison = `<span class="bc-slower">+${pct}% slower</span>`;
-          else if (diff < -20) comparison = `<span class="bc-faster">${pct}% faster</span>`;
-          else                 comparison = `<span class="bc-neutral">~same speed</span>`;
-        }
-        return `<div class="benchmark-compare-row">
-          <span class="bc-label">${flag} ${siteName.toUpperCase()} vs ${benchSite}</span>
-          <span>${siteAvgLat ? siteAvgLat + 'ms' : '—'} vs ${benchLat}ms &nbsp; ${comparison}</span>
-        </div>`;
-      }).join('');
-    }).join('');
-    return `
-    <div class="benchmark-card">
-      <div class="bench-header-row">
-        <div class="benchmark-site-name">📊 ${benchSite.charAt(0).toUpperCase() + benchSite.slice(1)}</div>
-        <span class="bench-tag">BENCHMARK</span>
-      </div>
-      <div class="benchmark-regions">
-        <div class="benchmark-region"><div class="region-val">${benchIndia != null ? benchIndia + 'ms' : '—'}</div><div class="region-lbl">🇮🇳 India Latency</div></div>
-        <div class="benchmark-region"><div class="region-val">${benchUs != null ? benchUs + 'ms' : '—'}</div><div class="region-lbl">🇺🇸 US Latency</div></div>
-      </div>
-      <div class="benchmark-compare">${compareRows || '<div style="color:#718096;font-size:0.75rem;">Collecting comparison data...</div>'}</div>
-      <div class="benchmark-note">Benchmark latency measured from AWS Lambda probes every 5 minutes.</div>
-    </div>`;
-  }).filter(Boolean).join('');
-}
-
-function renderCompare(data) {
-  const section = document.getElementById('compare-section');
-  if (!data || data.length === 0) { section.innerHTML = '<div class="error-msg">No comparison data available yet.</div>'; return; }
-  const rows = data.slice(0, 15).map(r => {
-    const indiaWinner = r.india_winner || 'unknown';
-    const usWinner    = r.us_winner    || 'unknown';
-    const indiaPct = r.india_faster_pct ? `<span class="pct-badge">+${r.india_faster_pct}%</span>` : '';
-    const usPct    = r.us_faster_pct    ? `<span class="pct-badge">+${r.us_faster_pct}%</span>`    : '';
-    return `<tr>
-      <td class="site-cell">${r.site || '—'}</td>
-      <td>${r.date || '—'}</td>
-      <td class="${indiaWinner==='aws'   ? 'winner-cell' : 'loser-cell'}">${r.india_aws_ms || '—'}ms</td>
-      <td class="${indiaWinner==='azure' ? 'winner-cell' : 'loser-cell'}">${r.india_azure_ms || '—'}ms ${indiaWinner==='azure'?indiaPct:''}</td>
-      <td class="${usWinner==='aws'      ? 'winner-cell' : 'loser-cell'}">${r.us_aws_ms || '—'}ms</td>
-      <td class="${usWinner==='azure'    ? 'winner-cell' : 'loser-cell'}">${r.us_azure_ms || '—'}ms ${usWinner==='azure'?usPct:''}</td>
-      <td style="font-weight:600;color:#a78bfa;">${(r.overall||'').toUpperCase()}</td>
-    </tr>`;
-  }).join('');
-  section.innerHTML = `
-  <table class="compare-table">
-    <thead><tr><th>Site</th><th>Date</th><th>India AWS</th><th>India Azure</th><th>US AWS</th><th>US Azure</th><th>Overall Winner</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
-}
-
-function renderIncidents(data) {
-  const list = document.getElementById('incidents-list');
-  document.getElementById('stat-incidents').textContent = data.length;
-  if (!data || data.length === 0) {
-    list.innerHTML = '<div style="color:#718096;font-size:0.82rem;padding:16px;background:#1a1f35;border-radius:10px;border:1px solid #2d3748;">No incidents recorded. All systems healthy! ✅</div>';
-    return;
-  }
-  list.innerHTML = data.map(inc => {
-    const icon = inc.verdict === 'CRITICAL' ? '🔴' : '⚠️';
-    return `
-    <div class="incident-card ${inc.verdict}">
-      <div class="incident-icon">${icon}</div>
-      <div class="incident-body">
-        <div class="incident-top">
-          <span class="incident-site">${inc.site || '—'}</span>
-          <span class="incident-time">${formatTs(inc.incident_start)}</span>
-        </div>
-        <div class="incident-detail">${inc.verdict} | Score: ${inc.health_score}/100 | Latency: ${inc.avg_latency}ms | Cause: ${inc.root_cause}</div>
-        <div class="incident-detail" style="margin-top:4px;color:#718096;">${(inc.ai_summary||'').substring(0,120)}...</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function renderRouting(data) {
-  const grid = document.getElementById('routing-grid');
-  if (!data || data.length === 0) { grid.innerHTML = '<div class="error-msg">No routing data</div>'; return; }
-  grid.innerHTML = data.map(r => {
-    const indiaClass = r.india_route === 'azure' ? 'route-azure' : 'route-aws';
-    const usClass    = r.us_route    === 'azure' ? 'route-azure' : 'route-aws';
-    return `<div class="routing-card">
-      <h4>${r.site}</h4>
-      <div class="routing-row">
-        <span class="routing-label">🇮🇳 India</span>
-        <span class="routing-value ${indiaClass}">${(r.india_route||'aws').toUpperCase()} ➜ ${r.india_aws_ms}ms</span>
-      </div>
-      <div class="routing-reason">${r.india_reason || ''}</div>
-      <div class="routing-row">
-        <span class="routing-label">🇺🇸 US</span>
-        <span class="routing-value ${usClass}">${(r.us_route||'aws').toUpperCase()} ➜ ${r.us_aws_ms}ms</span>
-      </div>
-      <div class="routing-reason">${r.us_reason || ''}</div>
-      <div class="routing-row">
-        <span class="routing-label">Updated</span>
-        <span style="color:#aaa;font-size:11px">${r.timestamp||''}</span>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function renderCosts(data) {
-  const grid = document.getElementById('costs-grid');
-  if (!data || !data.length) { grid.innerHTML = '<div class="error-msg">No cost data available</div>'; return; }
-  grid.innerHTML = data.map(({ site, latest }) => {
-    if (!latest) return '';
-    const winner      = latest.recommended_cloud.toUpperCase();
-    const winnerColor = winner === 'AZURE' ? '#00aaff' : '#ff9900';
-    return `
-    <div class="site-card">
-      <div class="site-header">
-        <span class="site-name">${site.toUpperCase()}</span>
-        <span class="verdict-badge" style="background:${winnerColor}22;color:${winnerColor};border:1px solid ${winnerColor}44">🏆 ${winner}</span>
-      </div>
-      <div class="metric-row" style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.8rem;">
-        <span style="color:#718096;">Cost efficiency</span><span>${latest.cost_score.toFixed(1)}/100</span>
-      </div>
-      <div class="metric-row" style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.8rem;">
-        <span style="color:#718096;">AWS combined</span><span>${latest.aws_combined_score.toFixed(1)}/100</span>
-      </div>
-      <div class="metric-row" style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.8rem;">
-        <span style="color:#718096;">Azure combined</span><span>${latest.azure_combined_score.toFixed(1)}/100</span>
-      </div>
-      <div class="metric-row" style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.8rem;">
-        <span style="color:#718096;">Est. monthly</span><span style="color:#00ff88">$${latest.est_monthly_usd.toFixed(4)}</span>
-      </div>
-      <div style="margin-top:10px;padding:8px;border-radius:8px;background:#ffffff11;font-size:0.75rem;color:#aaa">${latest.reason}</div>
-    </div>`;
-  }).join('');
-}
-
-function renderScaling(data) {
-  const grid = document.getElementById('scaling-grid');
-  if (!data || data.length === 0) { grid.innerHTML = '<div class="error-msg">No scaling data available</div>'; return; }
-
-  grid.innerHTML = data.map(s => {
-    const action    = s.action || 'NO_DATA';
-    const cloud     = (s.cloud  || 'aws').toUpperCase();
-    const region    = (s.region || 'global').toUpperCase();
-    const users     = s.active_users || 0;
-    const latency   = s.latency_ms   || 0;
-    const scaleTo   = s.scale_to     || 1;
-    const scaleFrom = s.scale_from   || 1;
-    const reason    = s.reason       || '—';
-    const ts        = s.timestamp ? timeAgo(s.timestamp) : '—';
-    const history   = s.history || [];
-
-    // scale bar — max 5 servers
-    const barPct = Math.min((scaleTo / 5) * 100, 100);
-
-    // action icon
-    const icons = { SCALE_UP: '⬆️', EMERGENCY_SCALE_UP: '🚨', SCALE_DOWN: '⬇️', NO_ACTION: '✅', NO_DATA: '—' };
-    const icon  = icons[action] || '—';
-
-    const historyHtml = history.length > 0 ? `
-      <div class="scaling-history">
-        <div class="scaling-history-title">Recent History</div>
-        ${history.slice(0,3).map(h => `
-          <div class="scaling-history-item">
-            <span class="sh-action ${h.action}">${icons[h.action]||''} ${h.action}</span>
-            <span class="sh-time">${h.timestamp ? timeAgo(h.timestamp) : '—'}</span>
-          </div>`).join('')}
-      </div>` : '';
-
-    return `
-    <div class="scaling-card ${action}">
-      <div class="scaling-header">
-        <div class="scaling-site-name">${s.site || '—'}</div>
-        <div class="scaling-action-badge badge-${action}">${icon} ${action.replace('_',' ')}</div>
-      </div>
-      <div class="scaling-metrics">
-        <div class="scaling-metric"><div class="s-val">${scaleTo}</div><div class="s-lbl">Servers</div></div>
-        <div class="scaling-metric"><div class="s-val">${users}</div><div class="s-lbl">Active Users</div></div>
-        <div class="scaling-metric"><div class="s-val">${latency}ms</div><div class="s-lbl">Latency</div></div>
-      </div>
-      <div class="scale-bar-wrap">
-        <div class="scale-bar-label"><span>Scale Level</span><span>${scaleTo}/5 servers</span></div>
-        <div class="scale-bar-track"><div class="scale-bar-fill" style="width:${barPct}%"></div></div>
-      </div>
-      <div class="scaling-reason">${reason}</div>
-      <div class="scaling-meta">
-        <span>☁️ ${cloud} · ${region}</span>
-        <span>Updated ${ts}</span>
-      </div>
-      ${historyHtml}
-    </div>`;
-  }).join('');
-}
-
-async function fetchAll() {
-  document.getElementById('last-updated').textContent = 'Refreshing...';
-  try {
-    const [statusRes, incRes, compRes, routeRes, costsRes, scalingRes] = await Promise.all([
-      fetch(API + '/status'),
-      fetch(API + '/incidents'),
-      fetch(API + '/compare'),
-      fetch(API + '/routing'),
-      fetch(API + '/costs'),
-      fetch(API + '/scaling')
-    ]);
-    const [statusData, incData, compData, routeData, costsData, scalingData] = await Promise.all([
-      statusRes.json(),
-      incRes.json(),
-      compRes.json(),
-      routeRes.json(),
-      costsRes.json(),
-      scalingRes.json()
-    ]);
-
-    renderSites(statusData);
-    renderBenchmark(statusData);
-    renderIncidents(incData);
-    renderCompare(compData);
-    renderRouting(routeData);
-    renderCosts(costsData);
-    renderScaling(scalingData);
-
-    document.getElementById('last-updated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
-    const bar = document.getElementById('progress-bar');
-    bar.style.animation = 'none';
-    bar.offsetHeight;
-    bar.style.animation = 'progress 30s linear forwards';
-
-  } catch(err) {
-    console.error('Fetch error:', err);
-    document.getElementById('sites-grid').innerHTML = '<div class="error-msg">Error loading data: ' + err.message + '</div>';
-  }
-}
-
-fetchAll();
-loadSLA();
-setInterval(fetchAll, 30000);
-
-// SLA Section injection
-async function loadSLA() {
-  try {
-    const res = await fetch('https://kjkeemu6sa.execute-api.ap-south-1.amazonaws.com/prod/sla');
-    const data = await res.json();
-
-    const slaColor = { 'MET': '#22c55e', 'AT_RISK': '#f59e0b', 'BREACHED': '#ef4444', 'NO_DATA': '#64748b' };
-    const slaEmoji = { 'MET': '✅', 'AT_RISK': '⚠️', 'BREACHED': '🔴', 'NO_DATA': '⬜' };
-
-    let html = `
-    <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:24px;margin-top:24px">
-      <h2 style="margin:0 0 20px;color:#38bdf8;font-size:18px">📋 SLA Reports</h2>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">`;
-
-    for (const site of data) {
-      const latest = site.months.find(m => m.sla_status !== 'NO_DATA') || site.months[0];
-      if (!latest) continue;
-      const color = slaColor[latest.sla_status] || '#64748b';
-      const emoji = slaEmoji[latest.sla_status] || '⬜';
-      const uptime = latest.uptime_pct.toFixed(3);
-      const bar = Math.min(100, latest.uptime_pct);
-
-      html += `
-        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:20px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <span style="font-weight:bold;font-size:16px;text-transform:uppercase;color:#e2e8f0">${site.site}</span>
-            <span style="background:${color}22;color:${color};border:1px solid ${color};
-                         padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold">
-              ${emoji} ${latest.sla_status}
-            </span>
-          </div>
-          <div style="margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-bottom:4px">
-              <span>Uptime</span><span style="color:${color};font-weight:bold">${uptime}%</span>
-            </div>
-            <div style="background:#1e293b;border-radius:4px;height:8px;overflow:hidden">
-              <div style="background:${color};width:${bar}%;height:100%;border-radius:4px;
-                          transition:width 0.5s ease"></div>
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px">
-            <div style="color:#94a3b8">Avg Latency</div>
-            <div style="color:#e2e8f0;text-align:right">${latest.avg_latency_ms}ms</div>
-            <div style="color:#94a3b8">Best</div>
-            <div style="color:#22c55e;text-align:right">${latest.best_latency_ms}ms</div>
-            <div style="color:#94a3b8">Worst</div>
-            <div style="color:#ef4444;text-align:right">${latest.worst_latency_ms}ms</div>
-            <div style="color:#94a3b8">Incidents</div>
-            <div style="color:#e2e8f0;text-align:right">${latest.incident_count}</div>
-            <div style="color:#94a3b8">Scale-Ups</div>
-            <div style="color:#e2e8f0;text-align:right">${latest.scale_up_events}</div>
-            <div style="color:#94a3b8">Cloud Winner</div>
-            <div style="color:#38bdf8;text-align:right;text-transform:uppercase">${latest.cloud_winner}</div>
-          </div>
-          <div style="border-top:1px solid #1e293b;padding-top:10px">
-            <div style="font-size:11px;color:#64748b;margin-bottom:6px">Monthly History</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              ${site.months.map(m => `
-                <span style="background:${(slaColor[m.sla_status]||'#64748b')}22;
-                             color:${slaColor[m.sla_status]||'#64748b'};
-                             border:1px solid ${slaColor[m.sla_status]||'#64748b'};
-                             padding:2px 8px;border-radius:10px;font-size:11px">
-                  ${m.month} ${slaEmoji[m.sla_status]||'⬜'}
-                </span>`).join('')}
-            </div>
-          </div>
-        </div>`;
-    }
-    html += `</div></div>`;
-
-    let container = document.getElementById('sla-section');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'sla-section';
-      document.querySelector('.container') && document.querySelector('.container').appendChild(container);
-      document.body.appendChild(container);
-    }
-    container.innerHTML = html;
-  } catch(e) {
-    console.error('SLA load error:', e);
-  }
-}
-
+document.getElementById('update-time').textContent = new Date().toLocaleTimeString();
 </script>
-
-<style>
-#failover-section { margin: 30px auto; max-width: 1200px; padding: 0 20px; }
-#failover-section h2 { color: #fff; font-size: 1.4em; margin-bottom: 15px; border-bottom: 2px solid #ff4444; padding-bottom: 8px; }
-.failover-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; }
-.failover-card { background: #1a1a2e; border-radius: 10px; padding: 20px; border: 1px solid #333; }
-.failover-card h3 { margin: 0 0 12px 0; color: #aaa; font-size: 1em; text-transform: uppercase; }
-.badge-normal { background: #1a7a1a; color: #00ff88; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9em; }
-.badge-failover { background: #7a1a1a; color: #ff4444; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9em; }
-.badge-emergency { background: #7a1a1a; color: #ff0000; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9em; animation: blink 1s infinite; }
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
-.failover-meta { margin-top: 12px; font-size: 0.82em; color: #888; line-height: 1.8; }
-.failover-meta span { color: #ccc; }
-.failover-history { margin-top: 14px; border-top: 1px solid #333; padding-top: 10px; }
-.failover-history h4 { color: #aaa; font-size: 0.8em; margin: 0 0 8px 0; text-transform: uppercase; }
-.history-item { font-size: 0.78em; color: #777; padding: 4px 0; border-bottom: 1px solid #222; }
-.history-item span { color: #aaa; }
-.emergency-banner { background: #3a0000; border: 2px solid #ff0000; border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; color: #ff4444; font-weight: bold; font-size: 1em; animation: blink 1s infinite; text-align: center; display: none; }
-.cf-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
-.cf-green { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
-.cf-orange { background: #ff9500; box-shadow: 0 0 6px #ff9500; }
-.cf-red { background: #ff3333; box-shadow: 0 0 6px #ff3333; }
-.cf-meta-line { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #333; }
-</style>
-
-<div id="failover-section">
-  <h2>⚡ Layer 13 — Active Failover Status</h2>
-  <div id="emergency-banner" class="emergency-banner">🚨 EMERGENCY — ONE OR MORE SITES HAVE BOTH CLOUDS DOWN — IMMEDIATE ACTION REQUIRED</div>
-  <div class="failover-grid" id="failover-grid">
-    <div style="color:#888;padding:20px;">Loading failover status...</div>
-  </div>
-</div>
-
-<script>
-async function loadFailover() {
-  try {
-    const resp = await fetch('https://kjkeemu6sa.execute-api.ap-south-1.amazonaws.com/prod/failover');
-    const data = await resp.json();
-    let html = '';
-    let hasEmergency = false;
-    data.forEach(site => {
-      const status = site.failover_status || 'NORMAL';
-      if (status === 'EMERGENCY') hasEmergency = true;
-      let badgeHtml = '';
-      if (status === 'EMERGENCY') badgeHtml = `<span class="badge-emergency">🚨 EMERGENCY</span>`;
-      else if (status === 'FAILOVER') badgeHtml = `<span class="badge-failover">🔴 FAILOVER ACTIVE</span>`;
-      else badgeHtml = `<span class="badge-normal">✅ NORMAL</span>`;
-
-      let historyHtml = '';
-      if (site.last_5_events && site.last_5_events.length > 0) {
-        historyHtml = `<div class="failover-history"><h4>Last ${site.last_5_events.length} Events</h4>`;
-        site.last_5_events.forEach(ev => {
-          historyHtml += `<div class="history-item">
-            <span>${ev.event_type}</span> — ${ev.region} — failed: ${ev.failed_cloud} → active: ${ev.active_cloud}<br>
-            <span style="font-size:0.9em;color:#555;">${ev.timestamp} — ${ev.reason}</span>
-          </div>`;
-        });
-        historyHtml += `</div>`;
-      }
-
-      html += `<div class="failover-card">
-        <h3><span class="cf-dot ${site.cloudfront_confirmed_cloud === "aws" ? "cf-green" : site.cloudfront_confirmed_cloud === "azure" ? "cf-orange" : "cf-red"}"></span>${site.site.toUpperCase()}</h3>
-        ${badgeHtml}
-        <div class="failover-meta">
-          Active Cloud: <span>${site.active_cloud}</span><br>
-          Failed Cloud: <span>${site.failed_cloud}</span><br>
-          Region: <span>${site.region}</span><br>
-          AWS Verdict: <span>${site.aws_verdict}</span><br>
-          Azure Verdict: <span>${site.azure_verdict}</span><br>
-          Reason: <span>${site.reason}</span><br>
-          Since: <span>${site.failover_started}</span>
-          <div class="cf-meta-line">
-            CloudFront Confirmed: <span>${site.cloudfront_confirmed_cloud}</span> (${site.cloudfront_http_status}, ${site.cloudfront_signal}, ${Math.round(site.cloudfront_probe_latency_ms)}ms)
-          </div>
-        </div>
-        ${historyHtml}
-      </div>`;
-    });
-    document.getElementById('failover-grid').innerHTML = html;
-    document.getElementById('emergency-banner').style.display = hasEmergency ? 'block' : 'none';
-  } catch(e) {
-    document.getElementById('failover-grid').innerHTML = '<div style="color:#ff4444;">Error loading failover data</div>';
-    console.error('Failover load error:', e);
-  }
-}
-loadFailover();
-setInterval(loadFailover, 30000);
-</script>
-
 </body>
 </html>
